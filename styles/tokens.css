@@ -1,0 +1,44 @@
+:root {
+  /* Colors - Dark Cinematic Theme */
+  --background: #141414;
+  --foreground: #F5F5F5;
+
+  --background-elevated: #1E1E1E;
+  --border: rgba(255, 255, 255, 0.08);
+
+  --text-primary: #F5F5F5;
+  --text-muted: #A0A0A0;
+  --text-dim: #6A6A6A;
+  --text-faint: #3A3A3A;
+
+  /* Accent */
+  --accent: #4A90D9;
+  --accent-muted: #3A7AB8;
+
+  /* Spacing Scale: 16/24/32/48/64/96 */
+  --spacing-xs: 1rem;
+  --spacing-sm: 1.5rem;
+  --spacing-md: 2rem;
+  --spacing-lg: 3rem;
+  --spacing-xl: 4rem;
+  --spacing-2xl: 6rem;
+
+  /* Section Spacing */
+  --spacing-section-y: 6rem;
+  --spacing-container: 1.5rem;
+
+  /* Border Radii - Rounded */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  /* Shadows - Soft, Deep */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.5);
+
+  /* Vignette Gradient */
+  --gradient-vignette: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(74, 144, 217, 0.08) 0%, transparent 60%);
+}
