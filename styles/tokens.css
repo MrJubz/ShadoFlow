@@ -41,4 +41,9 @@
 
   /* Vignette Gradient */
   --gradient-vignette: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(74, 144, 217, 0.08) 0%, transparent 60%);
+
+  /* Animation - Editorial, Controlled */
+  --ease-editorial: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-base: 300ms var(--ease-editorial);
+  --transition-slow: 500ms var(--ease-editorial);
 }

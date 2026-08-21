@@ -22,8 +22,8 @@ export default function HeaderNav() {
             animate="visible"
             variants={fadeIn}
             className={`fixed top-0 w-full z-50 px-6 py-4 transition-all duration-300 ${isScrolled
-                    ? "bg-background/80 backdrop-blur-md border-b border-border"
-                    : "bg-transparent"
+                ? "bg-background/80 backdrop-blur-md border-b border-border"
+                : "bg-transparent"
                 }`}
         >
             <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -33,17 +33,17 @@ export default function HeaderNav() {
                 </Link>
 
                 {/* Navigation */}
-                <nav className="hidden md:flex items-center gap-8 text-sm text-muted">
-                    <Link href="#services" className="hover:text-primary transition-colors">
+                <nav className="hidden md:flex items-center gap-8 text-sm text-muted" suppressHydrationWarning>
+                    <Link href="#services" className="hover:text-primary transition-colors" suppressHydrationWarning>
                         Services
                     </Link>
-                    <Link href="#work" className="hover:text-primary transition-colors">
+                    <Link href="#work" className="hover:text-primary transition-colors" suppressHydrationWarning>
                         Work
                     </Link>
-                    <Link href="#about" className="hover:text-primary transition-colors">
+                    <Link href="#about" className="hover:text-primary transition-colors" suppressHydrationWarning>
                         About
                     </Link>
-                    <Link href="#contact" className="hover:text-primary transition-colors">
+                    <Link href="#contact" className="hover:text-primary transition-colors" suppressHydrationWarning>
                         Contact
                     </Link>
                 </nav>

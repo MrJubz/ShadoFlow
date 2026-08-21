@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useTransform, MotionValue } from "framer-motion";
 import { useRef } from "react";
 
 const services = [
@@ -33,6 +33,9 @@ const services = [
     },
 ];
 
+// Editorial easing - firm, controlled, no bounce
+const EDITORIAL_EASE = [0.2, 0.8, 0.2, 1] as const;
+
 export default function Services() {
     const shouldReduce = useReducedMotion();
     const sectionRef = useRef<HTMLElement>(null);
@@ -43,15 +46,8 @@ export default function Services() {
         offset: ["start start", "end end"],
     });
 
-    // Smooth the progress for fluid feel
-    const smoothProgress = useSpring(scrollYProgress, {
-        stiffness: 100,
-        damping: 30,
-        restDelta: 0.001,
-    });
-
-    // Map progress to active index (0, 1, 2)
-    const activeIndexFloat = useTransform(smoothProgress, [0, 1], [0, 2.99]);
+    // Direct mapping to active index (no spring - firm transitions)
+    const activeIndexFloat = useTransform(scrollYProgress, [0, 1], [0, 2.99]);
 
     // Reduced motion: simple vertical list
     if (shouldReduce) {
@@ -102,7 +98,7 @@ export default function Services() {
                             </h2>
                         </div>
 
-                        <div className="space-y-8">
+                        <div className="space-y-6">
                             {services.map((service, index) => (
                                 <ServiceStep
                                     key={service.id}
@@ -145,29 +141,39 @@ export default function Services() {
     );
 }
 
-// Individual step component with smooth transitions
+// Service step with FIRM editorial transitions
 function ServiceStep({ service, index, progressValue }: {
     service: typeof services[0];
     index: number;
     progressValue: MotionValue<number>;
 }) {
-    const opacity = useTransform(progressValue, (v: number) => {
+    // Binary active state: sharp cutoff, not gradient
+    const isActive = useTransform(progressValue, (v: number) => {
         const distance = Math.abs(v - index);
-        return distance < 0.5 ? 1 : Math.max(0.25, 1 - distance * 0.5);
+        return distance < 0.5;
     });
 
-    const scale = useTransform(progressValue, (v: number) => {
-        const distance = Math.abs(v - index);
-        return distance < 0.5 ? 1 : Math.max(0.97, 1 - distance * 0.02);
+    // Firm opacity: 1 when active, 0.3 when inactive (no gradient blend)
+    const opacity = useTransform(isActive, (active: boolean) => active ? 1 : 0.3);
+
+    // Small translateY: ±10px only, no scale
+    const y = useTransform(progressValue, (v: number) => {
+        const distance = v - index;
+        if (Math.abs(distance) > 0.5) {
+            return distance > 0 ? -10 : 10;
+        }
+        return 0;
     });
 
-    const accentOpacity = useTransform(progressValue, (v: number) => {
-        const distance = Math.abs(v - index);
-        return distance < 0.5 ? 1 : 0;
-    });
+    // Active indicator
+    const indicatorOpacity = useTransform(isActive, (active: boolean) => active ? 1 : 0);
 
     return (
-        <motion.div style={{ opacity, scale }} className="origin-left">
+        <motion.div
+            style={{ opacity, y }}
+            transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+            className="origin-left"
+        >
             <div className="flex items-start gap-4">
                 <div className="relative">
                     <span className="text-sm font-mono text-dim">
@@ -175,76 +181,67 @@ function ServiceStep({ service, index, progressValue }: {
                     </span>
                     {/* Active indicator line */}
                     <motion.div
-                        style={{ opacity: accentOpacity }}
-                        className="absolute -left-4 top-0 h-full w-0.5 rounded-full"
-                    >
-                        <div className="h-full w-full bg-accent" />
-                    </motion.div>
+                        style={{ opacity: indicatorOpacity }}
+                        className="absolute -left-4 top-0 h-full w-0.5 rounded-full bg-accent"
+                        transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
+                    />
                 </div>
                 <div>
                     <h3 className="text-xl lg:text-2xl font-semibold mb-2">
                         {service.title}
                     </h3>
-                    <motion.p
-                        style={{ opacity }}
-                        className="text-muted text-sm leading-relaxed"
-                    >
+                    <p className="text-muted text-sm leading-relaxed">
                         {service.description}
-                    </motion.p>
+                    </p>
                 </div>
             </div>
         </motion.div>
     );
 }
 
-// Progress dot component
+// Progress dot with firm transitions
 function ProgressDot({ index, progressValue }: {
     index: number;
     progressValue: MotionValue<number>;
 }) {
-    const width = useTransform(progressValue, (v: number) => {
-        const distance = Math.abs(v - index);
-        return distance < 0.5 ? 24 : 8;
-    });
-
-    const backgroundColor = useTransform(progressValue, (v: number) => {
-        const distance = Math.abs(v - index);
-        return distance < 0.5 ? "var(--accent)" : "var(--text-faint)";
-    });
+    const isActive = useTransform(progressValue, (v: number) => Math.abs(v - index) < 0.5);
+    const width = useTransform(isActive, (active: boolean) => active ? 24 : 8);
+    const backgroundColor = useTransform(isActive, (active: boolean) =>
+        active ? "var(--accent)" : "var(--text-faint)"
+    );
 
     return (
         <motion.div
             style={{ width, backgroundColor }}
             className="h-2 rounded-full"
+            transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
         />
     );
 }
 
-// Feature card component with crossfade
+// Service card with FIRM crossfade (no gradient morph)
 function ServiceCard({ service, index, progressValue }: {
     service: typeof services[0];
     index: number;
     progressValue: MotionValue<number>;
 }) {
+    // Binary opacity: 1 or 0 (firm crossfade, not gradient blend)
     const opacity = useTransform(progressValue, (v: number) => {
         const distance = Math.abs(v - index);
         return distance < 0.5 ? 1 : 0;
     });
 
+    // Small translateY only: ±10px
     const y = useTransform(progressValue, (v: number) => {
         const distance = v - index;
-        if (Math.abs(distance) > 0.5) return distance > 0 ? -20 : 20;
+        if (Math.abs(distance) > 0.5) return distance > 0 ? -10 : 10;
         return 0;
-    });
-
-    const scale = useTransform(progressValue, (v: number) => {
-        const distance = Math.abs(v - index);
-        return distance < 0.5 ? 1 : 0.95;
     });
 
     return (
         <motion.div
-            style={{ opacity, y, scale }}
+            style={{ opacity, y }}
+            transition={{ duration: 0.3, ease: EDITORIAL_EASE }}
             className="absolute inset-0 bg-background-elevated rounded-2xl p-8 border border-border shadow-card"
         >
             <div className="space-y-6">

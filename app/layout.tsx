@@ -16,8 +16,8 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en">
-            <body className="bg-background text-foreground min-h-screen flex flex-col antialiased">
+        <html lang="en" suppressHydrationWarning>
+            <body suppressHydrationWarning className="bg-background text-foreground min-h-screen flex flex-col antialiased">
                 {/* Vignette Gradient Overlay */}
                 <div
                     className="fixed inset-0 pointer-events-none z-0"

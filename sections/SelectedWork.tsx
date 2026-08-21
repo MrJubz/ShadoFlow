@@ -1,8 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion, useScroll, useTransform, useSpring, MotionValue } from "framer-motion";
-import { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useTransform, MotionValue } from "framer-motion";
+import { useRef, useState } from "react";
 
+// Project data
 const projects = [
     {
         id: "launch-system",
@@ -48,31 +49,39 @@ const projects = [
     },
 ];
 
+// Constants
 const CARD_COUNT = projects.length;
-const CARD_ANGLE = 360 / CARD_COUNT;
-const RADIUS = 550;
+const SECTION_HEIGHT_VH = 320;
+const CARD_WIDTH = 340;
+const CARD_HEIGHT = 240;
+
+// Diagonal staggered positions - each card unique in X, Y, Z
+// Higher Z = closer to camera = more visible
+// Positions reordered for clear foreground/background hierarchy
+const cardPositions = [
+    { x: -40, y: -20, z: 350, rotateY: -8 },       // CENTER FRONT - dominant card
+    { x: -220, y: -120, z: 200, rotateY: -16 },    // Upper-left, mid
+    { x: 180, y: -60, z: 180, rotateY: 12 },       // Upper-right, mid
+    { x: -180, y: 120, z: 140, rotateY: -12 },     // Lower-left, back
+    { x: 220, y: 140, z: 100, rotateY: 18 },       // Lower-right, far back
+    { x: 60, y: 220, z: 60, rotateY: 6 },          // Bottom, furthest
+];
 
 export default function SelectedWork() {
     const shouldReduce = useReducedMotion();
     const sectionRef = useRef<HTMLElement>(null);
+    const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
-    // Scroll progress for this section
+    // Scroll progress - tracks when section enters/exits top of viewport
     const { scrollYProgress } = useScroll({
         target: sectionRef,
-        offset: ["start start", "end end"],
+        offset: ["start start", "end start"],
     });
 
-    // Smooth the rotation for fluid feel
-    const smoothProgress = useSpring(scrollYProgress, {
-        stiffness: 80,
-        damping: 25,
-        restDelta: 0.001,
-    });
+    // Direct scroll-to-rotation mapping (no spring - scrubbed feel)
+    const sceneRotateY = useTransform(scrollYProgress, [0, 1], [12, -35]);
 
-    // Map progress to rotation (one full revolution)
-    const rotation = useTransform(smoothProgress, [0, 1], [0, 360]);
-
-    // Reduced motion: simple grid
+    // Reduced motion: simple grid fallback
     if (shouldReduce) {
         return (
             <section id="work" className="py-24 lg:py-32 px-6 scroll-mt-24">
@@ -116,12 +125,15 @@ export default function SelectedWork() {
             id="work"
             ref={sectionRef}
             className="relative scroll-mt-24"
-            style={{ height: "400vh" }}
+            style={{ height: `${SECTION_HEIGHT_VH}vh` }}
         >
-            {/* Sticky container */}
-            <div className="sticky top-0 h-screen flex flex-col items-center justify-center px-6 overflow-hidden">
-                {/* Header */}
-                <div className="text-center mb-8 max-w-2xl relative z-10">
+            {/* Sticky viewport */}
+            <div
+                className="sticky top-0 h-screen flex flex-col items-center justify-center px-6"
+                style={{ overflow: "visible" }}
+            >
+                {/* Header - ensure it's above 3D scene */}
+                <div className="text-center mb-6 max-w-2xl relative" style={{ zIndex: 100 }}>
                     <span className="text-xs font-bold uppercase tracking-widest text-dim mb-4 block">
                         Systems Built
                     </span>
@@ -133,44 +145,53 @@ export default function SelectedWork() {
                     </p>
                 </div>
 
-                {/* 3D Cylinder Container */}
+                {/* 3D Stage Container - centered, proper size */}
                 <div
-                    className="relative w-full flex-1 flex items-center justify-center"
+                    className="relative flex items-center justify-center"
                     style={{
-                        perspective: "1200px",
-                        maxHeight: "450px",
+                        width: "min(1300px, 96vw)",
+                        height: "min(580px, 58vh)",
+                        perspective: "1400px",
+                        perspectiveOrigin: "50% 45%",
                     }}
                 >
+                    {/* Scene wrapper with diagonal tilt - NO global opacity */}
                     <motion.div
-                        className="relative"
                         style={{
+                            position: "relative",
+                            width: "100%",
+                            height: "100%",
                             transformStyle: "preserve-3d",
-                            rotateY: rotation,
-                            width: "320px",
-                            height: "340px",
+                            rotateX: 6,           // Subtle downward tilt (reduced for readability)
+                            rotateY: sceneRotateY, // Scroll-driven Y rotation starting at 12°
                         }}
                     >
+                        {/* Cards with unique staggered positions */}
                         {projects.map((project, index) => (
-                            <CylinderCard
+                            <DiagonalCard
                                 key={project.id}
                                 project={project}
                                 index={index}
-                                rotation={rotation}
+                                position={cardPositions[index]}
+                                scrollProgress={scrollYProgress}
+                                isHovered={hoveredIndex === index}
+                                onHover={() => setHoveredIndex(index)}
+                                onLeave={() => setHoveredIndex(null)}
                             />
                         ))}
                     </motion.div>
                 </div>
 
                 {/* Progress indicator */}
-                <ProgressIndicator rotation={rotation} />
+                <ProgressIndicator scrollProgress={scrollYProgress} />
 
                 {/* Scroll hint */}
-                <p className="mt-4 text-xs text-dim">
-                    Scroll to rotate through systems
+                <p className="mt-3 text-xs text-dim">
+                    Scroll to explore systems
                 </p>
 
                 {/* Disclaimer */}
-                <p className="mt-2 text-center text-xs text-faint">
+                <p className="mt-1 text-center text-xs text-faint">
                     All partnerships are under NDA.
                 </p>
             </div>
@@ -178,79 +199,116 @@ export default function SelectedWork() {
     );
 }
 
-// Individual card on the cylinder
-function CylinderCard({ project, index, rotation }: {
+// Diagonal card with unique position and PROPER depth-based visibility
+function DiagonalCard({
+    project,
+    index,
+    position,
+    scrollProgress,
+    isHovered,
+    onHover,
+    onLeave
+}: {
     project: typeof projects[0];
     index: number;
-    rotation: MotionValue<number>;
+    position: { x: number; y: number; z: number; rotateY: number };
+    scrollProgress: MotionValue<number>;
+    isHovered: boolean;
+    onHover: () => void;
+    onLeave: () => void;
 }) {
-    const cardAngle = index * CARD_ANGLE;
+    // Parallax: cards move slightly based on scroll and their depth
+    const parallaxY = useTransform(scrollProgress, [0, 1], [0, position.z * 0.08]);
 
-    // Calculate card's current angle relative to front
-    const relativeAngle = useTransform(rotation, (r: number) => {
-        let angle = (cardAngle - r) % 360;
-        if (angle > 180) angle -= 360;
-        if (angle < -180) angle += 360;
-        return angle;
-    });
+    // Compute final Y with parallax - MUST be outside style prop to avoid hydration error
+    const motionY = useTransform(parallaxY, (py) => position.y + py);
 
-    // Opacity based on position (front = 1, back = 0)
-    const opacity = useTransform(relativeAngle, (angle: number) => {
-        const absAngle = Math.abs(angle);
-        if (absAngle < 30) return 1;
-        if (absAngle < 60) return 0.8;
-        if (absAngle < 90) return 0.5;
-        return 0.15;
-    });
+    // FIXED OPACITY: Based on Z depth - foreground=1, mid=0.85, back=0.65 (never below 0.5)
+    // Z ranges from 60 (far) to 350 (near)
+    // Map: z=350 → opacity=1, z=200 → opacity=0.85, z=60 → opacity=0.6
+    const depthNormalized = (position.z - 60) / (350 - 60); // 0 to 1
+    const baseOpacity = 0.55 + depthNormalized * 0.45; // Range: 0.55 to 1.0
 
-    // Scale (front slightly larger)
-    const scale = useTransform(relativeAngle, (angle: number) => {
-        const absAngle = Math.abs(angle);
-        if (absAngle < 30) return 1;
-        if (absAngle < 60) return 0.92;
-        return 0.85;
-    });
+    // FIXED SCALE: Based on Z depth - foreground=1.02, back=0.88
+    const baseScale = 0.88 + depthNormalized * 0.14; // Range: 0.88 to 1.02
 
-    // Z-index (front on top)
-    const zIndex = useTransform(relativeAngle, (angle: number) => {
-        return Math.round(100 - Math.abs(angle));
-    });
+    // FIXED Z-INDEX: Higher Z = higher z-index (closer card on top)
+    const zIndex = Math.round(position.z);
+
+    // Hover effects - subtle lift and shadow enhancement
+    const hoverZ = isHovered ? 20 : 0;
+    const hoverScale = isHovered ? 1.03 : 1;
+
+    // Depth-based shadows: foreground = stronger, back = weaker
+    const baseShadowOpacity = 0.3 + depthNormalized * 0.3;
+    const baseShadow = `0 ${8 + depthNormalized * 16}px ${24 + depthNormalized * 32}px rgba(0, 0, 0, ${baseShadowOpacity})`;
+    const hoverShadow = isHovered
+        ? `0 32px 80px rgba(0, 0, 0, 0.65)`
+        : baseShadow;
 
     return (
         <motion.div
-            className="absolute top-0 left-0 w-full h-full"
             style={{
-                transform: `rotateY(${cardAngle}deg) translateZ(${RADIUS}px)`,
-                backfaceVisibility: "hidden",
-                opacity,
-                scale,
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                width: CARD_WIDTH,
+                height: CARD_HEIGHT,
+                transformStyle: "preserve-3d",
+                x: position.x,
+                y: motionY, // Use the pre-computed MotionValue
+                z: position.z + hoverZ,
+                rotateY: position.rotateY,
+                scale: baseScale * hoverScale,
                 zIndex,
+                marginLeft: -CARD_WIDTH / 2,
+                marginTop: -CARD_HEIGHT / 2,
+            }}
+            onMouseEnter={onHover}
+            onMouseLeave={onLeave}
+            transition={{
+                scale: { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] },
+                z: { duration: 0.25, ease: [0.2, 0.8, 0.2, 1] },
             }}
         >
-            <div className="w-full h-full p-6 bg-background-elevated rounded-xl border border-border shadow-card">
+            {/* Card surface - solid background, per-card opacity */}
+            <div
+                className="w-full h-full p-5 rounded-2xl"
+                style={{
+                    // SOLID background, no transparency fog
+                    backgroundColor: "#1E1E1E",
+                    // Subtle border for separation
+                    border: "1px solid rgba(255, 255, 255, 0.1)",
+                    boxShadow: hoverShadow,
+                    backfaceVisibility: "hidden",
+                    transition: "box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)",
+                    // Per-card opacity based on depth
+                    opacity: baseOpacity,
+                }}
+            >
                 <div className="flex flex-col h-full">
-                    <span className="text-xs font-mono text-dim mb-2">
+                    <span className="text-[11px] font-mono text-dim mb-2 uppercase tracking-wider">
                         {project.type}
                     </span>
-                    <h3 className="text-lg font-semibold mb-2">
+                    <h3 className="text-base font-semibold mb-2 leading-tight text-foreground">
                         {project.title}
                     </h3>
-                    <p className="text-muted text-sm leading-relaxed mb-4 flex-grow">
+                    <p className="text-muted text-sm leading-relaxed mb-3 flex-grow line-clamp-2">
                         {project.description}
                     </p>
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                         <ul className="flex flex-wrap gap-1.5">
-                            {project.outcomes.map((outcome) => (
+                            {project.outcomes.slice(0, 2).map((outcome) => (
                                 <li
                                     key={outcome}
-                                    className="text-xs px-2 py-0.5 rounded bg-accent/10 text-accent"
+                                    className="text-[10px] px-2 py-0.5 rounded bg-accent/15 text-accent"
                                 >
                                     {outcome}
                                 </li>
                             ))}
                         </ul>
-                        <p className="text-xs text-faint">
-                            Confidential client
+                        <p className="text-[10px] text-faint">
+                            Confidential
                         </p>
                     </div>
                 </div>
@@ -259,38 +317,16 @@ function CylinderCard({ project, index, rotation }: {
     );
 }
 
-// Progress indicator showing current card
-function ProgressIndicator({ rotation }: {
-    rotation: MotionValue<number>;
-}) {
-    const currentIndex = useTransform(rotation, (r: number) => {
-        const normalized = ((r % 360) + 360) % 360;
-        return Math.floor(normalized / CARD_ANGLE) % CARD_COUNT;
-    });
+// Progress indicator
+function ProgressIndicator({ scrollProgress }: { scrollProgress: MotionValue<number> }) {
+    const progressWidth = useTransform(scrollProgress, [0, 1], ["0%", "100%"]);
 
     return (
-        <div className="mt-6 flex items-center gap-2">
-            {Array.from({ length: CARD_COUNT }).map((_, index) => (
-                <ProgressDot key={index} index={index} currentIndex={currentIndex} />
-            ))}
+        <div className="mt-5 w-32 h-1 bg-faint/30 rounded-full overflow-hidden">
+            <motion.div
+                className="h-full bg-accent rounded-full"
+                style={{ width: progressWidth }}
+            />
         </div>
-    );
-}
-
-function ProgressDot({ index, currentIndex }: {
-    index: number;
-    currentIndex: MotionValue<number>;
-}) {
-    const isActive = useTransform(currentIndex, (i: number) => i === index);
-    const width = useTransform(isActive, (active: boolean) => active ? 20 : 6);
-    const backgroundColor = useTransform(isActive, (active: boolean) =>
-        active ? "var(--accent)" : "var(--text-faint)"
-    );
-
-    return (
-        <motion.div
-            style={{ width, backgroundColor }}
-            className="h-1.5 rounded-full"
-        />
     );
 }
